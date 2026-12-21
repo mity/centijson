@@ -65,6 +65,15 @@ json_dom_process(JSON_TYPE type, const char* data, size_t data_size, void* user_
     VALUE* new_value;
     int init_val_ret = 0;
 
+    /* Skip the remainder of a duplicate container whose first value is kept. */
+    if(dom_parser->skip_depth > 0) {
+        if(type == JSON_ARRAY_BEG || type == JSON_OBJECT_BEG)
+            dom_parser->skip_depth++;
+        else if(type == JSON_ARRAY_END || type == JSON_OBJECT_END)
+            dom_parser->skip_depth--;
+        return 0;
+    }
+
     if(type == JSON_ARRAY_END || type == JSON_OBJECT_END) {
         /* Reached end of current array or object? Just pop-up in the path. */
         dom_parser->path_size--;
@@ -100,7 +109,10 @@ json_dom_process(JSON_TYPE type, const char* data, size_t data_size, void* user_
             if(!value_is_new(new_value)) {
                 /* We have already set value for this key. */
                 switch(dom_parser->flags & JSON_DOM_DUPKEY_MASK) {
-                    case JSON_DOM_DUPKEY_USEFIRST:  return 0;
+                    case JSON_DOM_DUPKEY_USEFIRST:
+                        if(type == JSON_ARRAY_BEG || type == JSON_OBJECT_BEG)
+                            dom_parser->skip_depth = 1;
+                        return 0;
                     case JSON_DOM_DUPKEY_USELAST:   value_fini(new_value); break;
                     case JSON_DOM_DUPKEY_ABORT:     /* Pass through. */
                     default:                        return JSON_DOM_ERR_DUPKEY;
@@ -163,6 +175,7 @@ json_dom_init(JSON_DOM_PARSER* dom_parser, const JSON_CONFIG* config, unsigned d
     value_init_null(&dom_parser->key);
     dom_parser->flags = dom_flags;
     dom_parser->dict_flags = (dom_flags & JSON_DOM_MAINTAINDICTORDER) ? VALUE_DICT_MAINTAINORDER : 0;
+    dom_parser->skip_depth = 0;
 
     return json_init(&dom_parser->parser, &callbacks, config, (void*) dom_parser);
 }
