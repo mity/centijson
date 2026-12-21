@@ -1540,6 +1540,41 @@ test_issue13(void)
 }
 
 
+static void
+test_dupkey_usefirst_container(void)
+{
+    static const char* const inputs[] = {
+        "{\"a\":0,\"a\":[0],\"b\":1}",
+        "{\"x\":1,\"x\":{\"y\":[2,3]},\"z\":4}"
+    };
+    static const char* const kept_keys[] = { "a", "x" };
+    static const char* const trailing_keys[] = { "b", "z" };
+    static const int32_t kept_values[] = { 0, 1 };
+    static const int32_t trailing_values[] = { 1, 4 };
+    size_t i;
+
+    for(i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        VALUE root;
+        VALUE* v;
+
+        /* The duplicate container value is discarded as a whole; tokens
+         * inside it must not be treated as values of the parent object. */
+        TEST_CHECK(json_dom_parse(inputs[i], strlen(inputs[i]), NULL,
+                                  JSON_DOM_DUPKEY_USEFIRST, &root, NULL) == 0);
+        TEST_CHECK(value_dict_size(&root) == 2);
+
+        v = value_dict_get_(&root, kept_keys[i], strlen(kept_keys[i]));
+        if(TEST_CHECK(v != NULL))
+            TEST_CHECK(value_int32(v) == kept_values[i]);
+
+        v = value_dict_get_(&root, trailing_keys[i], strlen(trailing_keys[i]));
+        if(TEST_CHECK(v != NULL))
+            TEST_CHECK(value_int32(v) == trailing_values[i]);
+
+        value_fini(&root);
+    }
+}
+
 TEST_LIST = {
     { "pos-tracking",               test_pos_tracking },
     { "null",                       test_null },
@@ -1569,5 +1604,6 @@ TEST_LIST = {
     { "bug-issue2",                 test_issue2 },
     { "bug-issue3",                 test_issue3 },
     { "bug-issue13",                test_issue13 },
+    { "dupkey-usefirst-container",  test_dupkey_usefirst_container },
     { 0 }
 };

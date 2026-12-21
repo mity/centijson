@@ -67,6 +67,7 @@ typedef struct JSON_DOM_PARSER {
     VALUE key;
     unsigned flags;
     unsigned dict_flags;
+    unsigned skip_depth;
 } JSON_DOM_PARSER;
 
 
